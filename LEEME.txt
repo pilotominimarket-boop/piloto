@@ -1,0 +1,61 @@
+ENLACE | Piloto 01 — Metamorfosis Lab
+
+PRIMER INICIO (Windows)
+1. Descomprimir la carpeta en un equipo privado del comercio. Instalar Python 3.10 o superior.
+2. Abrir INICIAR_WINDOWS.bat. El servidor imprime usuario comercio y una clave aleatoria.
+3. Abrir http://127.0.0.1:8765 en Chrome o Edge e ingresar la clave. No abrir index.html directamente.
+4. Pulsar Mi comercio y escribir el nombre. Incorporar solo los productos necesarios al principio.
+5. Conservar la ventana del servidor abierta mientras se usa la web. Se puede cerrar al terminar el día;
+   los registros se guardan en datos/enlace.sqlite3 y vuelven a aparecer al iniciar.
+6. Para PDF y fotografías ejecutar INSTALAR_LECTURA_WINDOWS.bat una vez e instalar Tesseract OCR
+   (español spa e inglés eng en el PATH). XML y texto no necesitan estas dependencias.
+   Verificar con tesseract --list-langs. Sin dependencias se conserva el original y se permite revisión manual.
+
+USO
+Inicio: consultar precios, sumar compras sin registrar venta si se desea, registrar documentos, recepción.
+Compras: necesidades y presupuesto; saldo facturado, documentos y abonos múltiples.
+Proveedores: cargar precios vigentes y formato de venta; preparar y copiar solicitud por canal habitual.
+La respuesta del proveedor la registra el comercio, no es una confirmación remota autenticada.
+Más: catálogo, recuentos (desde cada producto), retiros, ventas, historial, documentos pendientes.
+Consumo interno: buscar producto > Retirar producto > motivo, cantidad y reintegro. Si no se contó stock,
+se guarda el movimiento sin afirmar existencias exactas. No sustituye documentación tributaria.
+Captura: XML, TXT/CSV etiquetado, PDF, imagen. Revisar toda propuesta; no se ejecutan pagos ni acuses SII.
+Los archivos omitidos quedan en Más > Documentos pendientes (no es una cola para múltiples DTE por archivo).
+Recepción: confirmar unidades físicas por entrega parcial. No contabiliza recepciones por mera lectura de factura.
+El catálogo puede ampliarse desde las partidas de un documento (vincular o crear producto).
+Si aparece conflicto por otra sesión, el cambio no se guarda: recargar, comprobar el estado y repetir.
+
+RESPALDOS Y CONTINUIDAD
+La base contiene registros y originales. No borrar ni mover datos mientras el servidor está activo.
+Se genera una copia SQLite al iniciar y antes de la primera modificación de cada día.
+Al cierre de cada jornada ejecutar en otra terminal: py -3 servidor.py backup
+Guardar una copia de ese respaldo en un medio privado y protegido, fuera del equipo.
+Restauración: detener el servidor, archivar toda la carpeta datos, copiar un respaldo válido como
+ datos/enlace.sqlite3 (sin archivos WAL/SHM antiguos) y reiniciar. Verificar operaciones, saldos y originales.
+Conservar la clave aparte. No compartir copias con personas no autorizadas. No guardar en carpetas públicas.
+Si el disco se llena o se pierde conexión, detener registros y usar el procedimiento habitual del comercio.
+
+TELÉFONO Y RED PRIVADA
+Por defecto, solo funciona en el computador donde se ejecuta. Para un piloto móvil se requiere una
+configuración adicional: red privada, equipo disponible, HTTPS con certificado de confianza para el teléfono.
+El servidor admite: py -3 servidor.py --bind IP_PRIVADA --cert CERTIFICADO.pem --key CLAVE.pem
+Usar la IP privada real y certificado cuyo nombre/IP coincida; habilitar acceso solo en la red autorizada.
+No abrir puertos al Internet público. No aceptar advertencias TLS ni compartir la clave. El modo HTTPS
+no ha sido probado en teléfonos reales; requiere validación antes de usar documentos reales.
+No se entrega hosting ni dominio activo. El servidor es una implementación acotada, no un SaaS seguro auditado.
+
+LIMITES
+Un comercio, una credencial compartida; no perfiles individuales ni permisos granulares. No apropiado para
+acceso de proveedores externos. No hay modo offline en otro dispositivo ni sincronización sin servidor.
+La base se guarda con control de revisión; las ediciones simultáneas se rechazan en vez de sobrescribirse.
+Hay límite de 15 MB/archivo, 20 páginas/PDF, 12 MB de estado JSON por guardado. Vigilar tamaño/espacio.
+OCR local recupera texto impreso; la interpretación de partidas requiere revisión y no es generalizable a todos
+los formatos. Manuscritos: no validados. XML no valida firma ni condición tributaria. El costo promedio de
+referencia depende de costos revisados y stock contado; si no se registran todas las ventas no es exacto.
+No se admiten aún notas de crédito, pagos agrupados entre facturas, devoluciones complejas, anulaciones
+contables, recepciones excedentes, correcciones retroactivas ni integración automática con aplicaciones.
+Los importes son operacionales; no utilizar como contabilidad, inventario fiscal, comprobante de pago o POS.
+Mantener caja, facturas y controles actuales durante todo el piloto. Reportar excepciones al responsable.
+
+La carpeta muestras contiene documentos sintéticos para una prueba separada. NO cargarlos en la base real.
+Para ensayo separado, establecer ENLACE_DATA a otra carpeta antes de iniciar el servidor.
