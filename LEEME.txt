@@ -1,0 +1,2 @@
+Enlace Piloto 03
+Consulta README.md para instalar, ejecutar, escanear productos y proteger los datos.

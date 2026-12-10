@@ -1,0 +1,14 @@
+# Enlace 03 · Ruta de despliegue controlado
+
+La prueba inicial en casa puede realizarse con VS Code, sin contratar servicios. Para probar desde el teléfono, se puede usar un Cloudflare Tunnel nombrado con Cloudflare Access (lista de correos autorizados y MFA si está disponible), apuntando a http://127.0.0.1:8765. Requiere configurar el dominio y la aplicación de Access ANTES de publicar el hostname; no usar túneles rápidos públicos. El PC debe seguir encendido. No abrir puertos del router. No utilizar credenciales anteriores. La protección debe verificarse desde una ventana privada sin autenticar.
+
+## Alternativa de alojamiento independiente del PC
+El Dockerfile conserva Python, SQLite, zxing y OCR de Tesseract. Puede servir de base para Railway u otro alojamiento de contenedores con disco persistente y HTTPS. No es una migración a Supabase. No se ha construido ni desplegado la imagen aquí. Para un ensayo privado con datos ficticios:
+
+1. Crear un repositorio GitHub privado limpio (sin datos ni secretos); desactivar Pages y flujos antiguos. Conectar el repo a un servicio privado de contenedores.
+2. Montar un volumen persistente en `/data`; fijar una única réplica. No iniciar pruebas persistentes sin verificar el volumen. Configurar `ENLACE_DATA=/data`, `ENLACE_PROXY_TLS=1`, `ENLACE_PASSWORD` (aleatoria y fuerte) y `ENLACE_ADMIN_PIN` (8–12 dígitos aleatorios) como secretos del proveedor. No escribirlos en GitHub. El proxy de entrada debe terminar TLS y preservar Host; no habilitar HTTP público directo.
+3. Puerto 8765 (o PORT inyectado); comprobación de salud `/healthz`. Restringir acceso con un proveedor de identidad o una red privada; no publicar para uso real hasta revisar autorización, límites de solicitudes y auditoría. El sistema actual usa una cuenta de comercio compartida y sincroniza un estado completo, no ofrece aislamiento multiusuario ni garantías de seguridad de producción.
+4. Verificar acceso HTTPS, cámara, OCR, lectura de CSV, persistencia tras redeploy y restauración de respaldo. Revisar capacidad y presupuesto del volumen, pues se conservan documentos y copias diarias completas. Mantener una copia externa cifrada y verificar recuperación.
+
+## Migración posterior
+Supabase: usuarios individuales, permisos de comercio (RLS), base PostgreSQL, documentos en Storage privado, métricas internas. Hace falta reemplazar las rutas SQLite por transacciones de servidor, normalizar movimientos y migrar archivos; no basta con agregar una URL o una clave de API. Mantener el servicio Python para reconocimiento documental, o sustituirlo con un servicio auditado. Cloudflare Pages por sí solo no ejecuta este servidor. Antes del piloto real: consentimiento, prueba de restauración, cuentas individuales, revisión de seguridad, condiciones de tratamiento de datos y prueba de carga.

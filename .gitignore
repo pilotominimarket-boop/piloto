@@ -1,0 +1,22 @@
+# Datos y secretos: jamás versionar
+/datos/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+clave.txt
+clave_admin.txt
+.env
+.env.*
+*.pem
+*.key
+# Entorno local
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.vscode/
+/respaldos/
+*.log
