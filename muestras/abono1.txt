@@ -1,0 +1,4 @@
+Tipo: pago
+Proveedor: Distribución Costa
+Referencia: TR-001
+Monto: 20000
