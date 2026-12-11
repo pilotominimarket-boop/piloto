@@ -10,23 +10,6 @@ EMPTY=dict(products=[],needs={},ops=[],movements=[],requests=[],aliases={},log=[
 LOCK=threading.RLock()
 PIN_TRIES={}
 ADMIN_PIN=''
-LOOKUP_LOCK=threading.Lock()
-LOOKUP_TIMES=[]
-SEED=ROOT/'catalogo_chile.csv'
-
-def seed_catalog():
-    if not SEED.exists(): raise SystemExit('Falta catalogo_chile.csv')
-    with SEED.open(encoding='utf-8-sig',newline='') as f:
-        rows=[(r['codigo'].strip(),r['nombre'].strip(),r.get('marca',''),r.get('formato',''),'Open Food Facts (ODbL)') for r in csv.DictReader(f) if re.fullmatch(r'[0-9]{8,14}',r.get('codigo','').strip()) and r.get('nombre','').strip()]
-    with LOCK,db() as c:
-        c.executemany('INSERT OR IGNORE INTO reference_catalog VALUES(?,?,?,?,?)',rows);c.commit()
-        count=c.execute('SELECT COUNT(*) FROM reference_catalog').fetchone()[0]
-    print(f'Catálogo de referencia disponible: {count} productos',flush=True)
-
-def rotate_credentials():
-    for name,value in [('clave.txt',secrets.token_urlsafe(24)),('clave_admin.txt',str(secrets.randbelow(90_000_000)+10_000_000))]:
-        f=DATA/name; f.write_text(value,encoding='utf-8');os.chmod(f,0o600)
-    print('Credenciales locales renovadas. Reinicia el servidor para utilizarlas.')
 
 def db():
     DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -106,13 +89,9 @@ class Handler(BaseHTTPRequestHandler):
         if not 0<n<=limit:raise ValueError('Archivo vacío o supera el límite')
         return self.rfile.read(n)
     def do_GET(self):
-        path=urlsplit(self.path).path
-        if path=='/healthz':return self.reply(200,{'status':'ok'})
         if not self.auth():return
+        path=urlsplit(self.path).path
         if path in ('/','/index.html'):return self.sendbytes(200,(ROOT/'index.html').read_bytes(),'text/html; charset=utf-8')
-        if path=='/api/catalog/status':
-            with db() as c: count=c.execute('SELECT COUNT(*) FROM reference_catalog').fetchone()[0]
-            return self.reply(200,{'count':count,'source':'Open Food Facts (ODbL) y catálogos autorizados'})
         if path=='/api/state':
             with db() as c:r,b=c.execute('SELECT rev,body FROM state WHERE id=1').fetchone()
             return self.reply(200,{'revision':r,'state':json.loads(b)})
@@ -154,23 +133,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/api/catalog/online':
                 req=json.loads(self.body(4096));code=str(req.get('code',''))
                 if not re.fullmatch(r'[0-9]{8,14}',code):raise ValueError('Código inválido')
-                with db() as c:
-                    row=c.execute('SELECT code,name,brand,size,source FROM reference_catalog WHERE code=?',(code,)).fetchone()
-                if row:return self.reply(200,dict(zip(('code','name','brand','size','source'),row)))
-                with LOOKUP_LOCK:
-                    t=time.monotonic();LOOKUP_TIMES[:]=[x for x in LOOKUP_TIMES if t-x<60]
-                    if len(LOOKUP_TIMES)>=12:return self.reply(429,{'error':'Límite temporal de consultas externas. Puedes completar manualmente.'})
-                    LOOKUP_TIMES.append(t)
                 try:
                     url='https://world.openfoodfacts.org/api/v2/product/'+code+'.json?fields=code,product_name_es,product_name,brands,quantity'
                     request=urllib.request.Request(url,headers={'User-Agent':'Enlace-Pilot/0.2 (Metamorfosis Lab; barcode lookup)'})
                     with urllib.request.urlopen(request,timeout=7) as r:a=json.load(r)
                     p=a.get('product',{});name=p.get('product_name_es') or p.get('product_name')
                     if not name:return self.reply(200,{})
-                    result={'code':code,'name':str(name)[:200],'brand':str(p.get('brands') or '')[:120],'size':str(p.get('quantity') or '')[:120],'source':'Open Food Facts (ODbL)'}
-                    with LOCK,db() as c:
-                        c.execute('INSERT OR IGNORE INTO reference_catalog VALUES(?,?,?,?,?)',tuple(result.values()));c.commit()
-                    return self.reply(200,result)
+                    return self.reply(200,{'code':code,'name':str(name)[:200],'brand':str(p.get('brands') or '')[:120],'size':str(p.get('quantity') or '')[:120],'source':'Open Food Facts (ODbL)'})
                 except urllib.error.HTTPError as e:
                     if e.code==404:return self.reply(200,{})
                     return self.reply(503,{'error':'Catálogo externo no disponible. Puedes registrar manualmente.'})
@@ -240,11 +209,10 @@ def report():
         if event=='lote' and isinstance(m.get('captureSeconds'),(int,float)):batches.append(m['captureSeconds'])
     print(json.dumps({'eventos':events,'documentos_con_tiempo':len(times),'segundos_revision_total':sum(times),'campos_editados':corrections,'lotes_cerrados':len(batches),'segundos_lote_total':sum(batches),'desde':rows[0][1] if rows else None,'hasta':rows[-1][1] if rows else None,'nota':'Tiempos observados en interfaz, incluyen pausas; no equivalen a ahorro ni precisión validada.'},ensure_ascii=False,indent=2))
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('accion',nargs='?',choices=['serve','backup','report','rotate-credentials'],default='serve');p.add_argument('--port',type=int,default=8765);p.add_argument('--bind',default='127.0.0.1');p.add_argument('--cert');p.add_argument('--key');a=p.parse_args();DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
+    p=argparse.ArgumentParser();p.add_argument('accion',nargs='?',choices=['serve','backup','report'],default='serve');p.add_argument('--port',type=int,default=8765);p.add_argument('--bind',default='127.0.0.1');p.add_argument('--cert');p.add_argument('--key');a=p.parse_args();DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
     if a.accion=='backup':
         with db() as c: print(backup(c,True));raise SystemExit
     if a.accion=='report':report();raise SystemExit
-    if a.accion=='rotate-credentials':rotate_credentials();raise SystemExit
     PASSWORD=os.environ.get('ENLACE_PASSWORD','')
     if not PASSWORD:
         f=DATA/'clave.txt'
@@ -258,12 +226,9 @@ if __name__=='__main__':
         if not f.exists():f.write_text(str(secrets.randbelow(90_000_000)+10_000_000));os.chmod(f,0o600)
         ADMIN_PIN=f.read_text().strip()
     if not re.fullmatch(r'[0-9]{6,12}',ADMIN_PIN):raise SystemExit('Clave administrativa: 6 a 12 dígitos')
-    if not os.environ.get('ENLACE_ADMIN_PIN'):print('Clave administrativa (mantener privada):',ADMIN_PIN,flush=True)
-    seed_catalog()
+    print('Clave administrativa (mantener privada):',ADMIN_PIN,flush=True)
     with db() as c:backup(c)
-    proxy=os.environ.get('ENLACE_PROXY_TLS')=='1'
-    if proxy and (not os.environ.get('ENLACE_PASSWORD') or not os.environ.get('ENLACE_ADMIN_PIN')):raise SystemExit('El despliegue detrás de proxy exige secretos explícitos de entorno')
-    if a.bind!='127.0.0.1' and not (a.cert and a.key) and not proxy:raise SystemExit('Acceso desde otros equipos exige HTTPS y certificado de confianza')
+    if a.bind!='127.0.0.1' and not (a.cert and a.key):raise SystemExit('Acceso desde otros equipos exige HTTPS y certificado de confianza')
     srv=ThreadingHTTPServer((a.bind,a.port),Handler)
     scheme='http'
     if a.cert and a.key:
